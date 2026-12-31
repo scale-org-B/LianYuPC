@@ -1,0 +1,26 @@
+{
+  "_comment": "model/voices = 复刻音色（语音通话与桌宠问候共用）；目标模型 cosyvoice-v3.5-flash —— 现役模型里只有 qwen-audio-* / cosyvoice-* 支持声音复刻，qwen3-tts-* 只支持系统音色。realtimeVoices 已于 2026-10-21 清空（原有 0 个）：平台已无「支持复刻的实时 TTS 模型」，实时语音改走按句流式 HTTP 合成。参考音频已于 2026-10-22 改为「自动精选 18 秒」：原 40/55 秒拼接素材静音占比 27-36% 且混着不同情绪，会让复刻音色漂移（实测 klee 基频差 28Hz → 7Hz）。",
+  "model": "cosyvoice-v3.5-flash",
+  "voices": {
+    "ayaka": "cosyvoice-v3.5-flash-lyayaka-0a2d91f1ad464e41aa9fc9ddfd48f8bb",
+    "elysia": "cosyvoice-v3.5-flash-lyelysia-3e21b840ef484dc1a4495d64de632a9e",
+    "erii_uesugi": "cosyvoice-v3.5-flash-lyerii-cc4c10cc4a784eb884acb1f50d0574a0",
+    "furina": "cosyvoice-v3.5-flash-lyfurina-b4cf22fe1c584ba1879a113e1303f0b1",
+    "ganyu": "cosyvoice-v3.5-flash-lyganyu-1edc9f93e991410b80c517d076978acc",
+    "hu_tao": "cosyvoice-v3.5-flash-lyhutao-4f4d985d743c4c23a50d34d14a35e663",
+    "kafka": "cosyvoice-v3.5-flash-lykafka-3832a8b94f2f413e93dc2e75e13bbbc5",
+    "klee": "cosyvoice-v3.5-flash-lyklee-c9d5ef7beaa54fb186d6a85aa80931b8",
+    "kokomi": "cosyvoice-v3.5-flash-lykokomi-ceb4d047004e48e8ae49dcc3d14ebc30",
+    "nahida": "cosyvoice-v3.5-flash-lynahida-686b4aaedd7541d78c85806d082e0be0",
+    "noelle": "cosyvoice-v3.5-flash-lynoelle-f91499bdcf3e419698183f086174fd6b",
+    "raiden": "cosyvoice-v3.5-flash-lyraiden-01f8ec27d61548989b20e02fcd53a03c",
+    "shenhe": "cosyvoice-v3.5-flash-lyshenhe-393bdf1f5b2745ffa4dfaef57f37da71",
+    "yae_miko": "cosyvoice-v3.5-flash-lyyaemiko-d0401e4efb694253a96af486dbf60f96"
+  },
+  "_ratesComment": "按音色的语速倍率（1.0 = 模型默认）。只给听感明显偏慢的角色调，避免全局变调。",
+  "rates": {
+    "raiden": 1.15
+  },
+  "realtimeModel": "",
+  "realtimeVoices": {}
+}

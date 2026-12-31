@@ -1,0 +1,139 @@
+// ===== YuNian Design Tokens: "Pink Romance" (Android-aligned) =====
+
+// --- Color Palette (runtime via --ly-bg-* / --ly-text-*) ---
+$color-bg-deepest: var(--ly-bg-deepest, #0e1218);
+$color-bg-primary: var(--ly-bg-primary, #121820);
+$color-bg-secondary: var(--ly-bg-secondary, #171e28);
+$color-bg-surface: var(--ly-bg-surface, #1e2732);
+$color-bg-elevated: var(--ly-bg-elevated, #252f3c);
+$color-bg-glass: var(--ly-bg-glass, rgba(30, 39, 50, 0.75));
+
+// Pink accent (brand) — runtime overridable via --ly-accent-* on :root
+$color-pink-primary: var(--ly-accent, #f4a6b5);
+$color-pink-light: var(--ly-accent-light, #f8c8d8);
+$color-pink-dark: var(--ly-accent-dark, #d48494);
+$color-pink-muted: var(--ly-accent-muted, #6b4a52);
+$color-pink-glow: var(--ly-accent-glow, rgba(244, 166, 181, 0.2));
+$color-pink-rgb: var(--ly-accent-rgb, 244, 166, 181);
+
+// Text
+$color-text-primary: var(--ly-text-primary, #e8edf2);
+$color-text-secondary: var(--ly-text-secondary, #a8b4c0);
+$color-text-muted: var(--ly-text-muted, #728090);
+$color-text-inverse: var(--ly-text-inverse, #141a22);
+
+// Functional
+$color-success: #7EB99F;
+$color-warning: #FFA500;
+$color-error: #FA5151;
+$color-info: #8BA4C8;
+
+// Emotion badge (DESIGN.md "emotion-*"; EmotionBadge.vue 十种情绪专用)
+$emotion-happy: #ffc107;
+$emotion-sad: #64b4ff;
+$emotion-miss: #c8a0ff;
+$emotion-jealous: #ff8cc8;
+$emotion-angry: #ff6464;
+$emotion-coquettish: #ffb4a0;
+$emotion-tired: #b4b4b4;
+$emotion-excited: #ffdc64;
+$emotion-calm: #a0c8b4;
+$emotion-worried: #ffc88c;
+
+// Danmaku gold (DESIGN.md "danmaku-*"; 广场弹幕礼盒专用)
+$color-danmaku-gold: #f5b042;
+$color-danmaku-gold-light: #ffd866;
+$color-danmaku-ink: #1a1a24;
+
+// Third-party provider brands (DESIGN.md "brand-*"; 设置页 provider 标识)
+$color-brand-openai: #10a37f;
+$color-brand-gemini: #4285f4;
+$color-brand-gemini-light: #8ab4f8;
+
+// --- Typography ---
+$font-body: 'PingFang SC', 'Microsoft YaHei', 'Hiragino Sans GB', system-ui, -apple-system, sans-serif;
+$font-display-serif: 'Noto Serif SC', 'Songti SC', serif;
+$font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+
+$font-size-xs: 0.75rem;
+$font-size-sm: 0.875rem;
+$font-size-base: 0.9375rem;
+$font-size-lg: 1.125rem;
+$font-size-xl: 1.375rem;
+$font-size-2xl: 1.75rem;
+$font-size-3xl: 2.25rem;
+
+$font-weight-light: 300;
+$font-weight-normal: 400;
+$font-weight-medium: 500;
+$font-weight-semibold: 600;
+$font-weight-bold: 700;
+
+$line-height-tight: 1.25;
+$line-height-normal: 1.6;
+$line-height-relaxed: 1.8;
+
+// --- Spacing ---
+$space-1: 0.25rem;
+$space-2: 0.5rem;
+$space-3: 0.75rem;
+$space-4: 1rem;
+$space-5: 1.25rem;
+$space-6: 1.5rem;
+$space-8: 2rem;
+$space-10: 2.5rem;
+$space-12: 3rem;
+$space-16: 4rem;
+$space-20: 5rem;
+
+// --- Border Radius ---
+$radius-sm: 8px;
+$radius-md: 14px;
+$radius-lg: 24px;
+$radius-xl: 28px;
+$radius-pill: 25px;
+$radius-full: 9999px;
+
+// --- Shadows ---
+$shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
+$shadow-md: 0 4px 20px rgba(0, 0, 0, 0.4);
+$shadow-lg: 0 8px 40px rgba(0, 0, 0, 0.5);
+$shadow-glow-pink: 0 0 30px rgba($color-pink-rgb, 0.12), 0 0 60px rgba($color-pink-rgb, 0.05);
+
+// --- Transitions ---
+$transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+$transition-base: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+$transition-slow: 400ms cubic-bezier(0.4, 0, 0.2, 1);
+$transition-spring: 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
+// 页过渡专用（DESIGN.md 规则 5：EaseOutQuint；纯 opacity，避免 backdrop-filter 逐帧重栅格化）
+$transition-page-leave: 100ms cubic-bezier(0.23, 1, 0.32, 1);
+$transition-page-enter: 180ms cubic-bezier(0.23, 1, 0.32, 1);
+
+// --- Admin desktop density ---
+$admin-table-row-height-compact: 40px;
+$admin-table-header-height: 36px;
+$admin-table-cell-padding: 8px 12px;
+$admin-titlebar-height: 52px;
+$admin-titlebar-controls-width: 138px;
+$admin-drawer-width: 440px;
+$admin-drawer-width-wide: 640px;
+
+// --- Layout ---
+$header-height: 64px;
+$app-dock-height: 72px;
+$app-dock-wheel-clearance: 96px;
+$app-dock-offset: calc(#{$app-dock-height} + #{$app-dock-wheel-clearance} + #{$space-4});
+$sidebar-width: 260px;
+$sidebar-collapsed: 72px;
+$max-content-width: 1200px;
+$narrow-page-max: 780px;
+$layout-page-gutter: clamp(#{$space-4}, 4vw, #{$space-10});
+$electron-caption-height: 52px;
+$electron-caption-controls-width: 138px;
+
+// --- Z-index ---
+$z-sidebar: 100;
+$z-header: 200;
+$z-overlay: 500;
+$z-modal: 600;
+$z-toast: 700;

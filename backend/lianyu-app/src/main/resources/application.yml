@@ -1,0 +1,570 @@
+spring:
+  application:
+    name: lianyu-pc
+  profiles:
+    # 默认 dev；生产必须经 docker-compose 注入 SPRING_PROFILES_ACTIVE=prod，
+    # 否则 application-prod.yml 的关文档 / WS origin 白名单 / prod CORS 全部不生效。
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  # 本地 IDE / mvn 启动时自动加载仓库根目录 .env（Docker 仍用 compose env_file）
+  config:
+    import: >-
+      optional:file:.env[.properties],
+      optional:file:../.env[.properties],
+      optional:file:../../.env[.properties]
+  output:
+    ansi:
+      enabled: always
+
+  jackson:
+    time-zone: Asia/Shanghai
+
+  mvc:
+    async:
+      # StreamingResponseBody / SSE 等异步响应显式拉长超时，避免大文件代理下载在默认
+      # MVC async timeout 下被后端提前截断（nginx 侧表现为 upstream prematurely closed
+      # connection while reading upstream）。
+      request-timeout: 15m
+
+  task:
+    scheduling:
+      # 所有 @Scheduled 共用该池：Spring 默认只有 1 个线程，
+      # 一个任务卡住（如 AI 审核调用）会拖停其余全部调度任务
+      pool:
+        size: 4
+
+  servlet:
+    multipart:
+      max-file-size: 30MB
+      max-request-size: 40MB
+
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3307}/lianyu?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&socketTimeout=60000&connectTimeout=10000
+    username: ${MYSQL_USER:lianyu}
+    password: ${MYSQL_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 300000
+      max-lifetime: 1200000
+      connection-timeout: 20000
+      # 借出超 60s 未还即打堆栈：僵尸事务（idle in transaction）下次直接留证据
+      leak-detection-threshold: 60000
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      lettuce:
+        pool:
+          enabled: true
+          max-active: 20
+          max-idle: 8
+          min-idle: 2
+
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        # 启用消费重试（失败后按策略重试，最终由容器 reject 并进入 DLQ）
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1000ms
+          multiplier: 2
+          max-interval: 5000ms
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    # V30 is an empty gap placeholder; prod DBs may have V31+ before V30 exists in repo.
+    out-of-order: true
+
+  ai:
+    openai:
+      # 密钥勿写死入仓；对话与内置逻辑均使用 api_key_vault 中用户自有配置
+      api-key: ${OPENAI_API_KEY:}
+      # Base 可带或不带 /v1，AiChatService 会规范化
+      base-url: ${OPENAI_BASE_URL:}
+      chat:
+        options:
+          model: ${OPENAI_CHAT_MODEL:}
+          temperature: 0.8
+      embedding:
+        options:
+          model: ${OPENAI_EMBEDDING_MODEL:text-embedding-3-small}
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      chat:
+        options:
+          model: ${OLLAMA_CHAT_MODEL:llama3}
+          temperature: 0.8
+
+server:
+  compression:
+    enabled: true
+    mime-types: application/json,application/xml,text/html,text/xml,text/plain,text/css,application/javascript
+    min-response-size: 1024
+
+  tomcat:
+    threads:
+      max: 50
+      min-spare: 8
+    connection-timeout: 20000
+  port: ${SERVER_PORT:8080}
+
+mybatis-plus:
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  configuration:
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+    map-underscore-to-camel-case: true
+
+# Sa-Token 登录态（token 存 Redis database 1）
+sa-token:
+  token-name: lianyu-token          # 前端请求头 / localStorage 使用的 token 名
+  is-read-cookie: false             # 禁止 Cookie 传 token，仅接受请求头
+  timeout: 2592000                  # token 最长有效期（秒），默认 30 天
+  active-timeout: -1                # -1 = 不因空闲冻结；配合本地 safeStorage 持久登录
+  is-concurrent: true               # 允许多设备同时登录
+  is-share: false                   # 各设备 token 不共用
+  token-style: uuid
+  is-log: true
+  alone-redis:
+    database: 1
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:}
+
+# MinIO 对象存储（角色头像等）
+minio:
+  endpoint: ${MINIO_ENDPOINT:http://localhost:9000}   # 服务地址
+  access-key: ${MINIO_ACCESS_KEY:}                    # 访问密钥
+  secret-key: ${MINIO_SECRET_KEY:}                    # 秘密密钥
+  bucket: ${MINIO_BUCKET:lianyu}                      # 默认存储桶
+
+# Milvus 向量库（长期记忆向量检索）
+milvus:
+  host: ${MILVUS_HOST:localhost}   # 主机
+  port: ${MILVUS_PORT:19530}       # gRPC 端口
+  database: default                # 数据库名
+  dim: 1024                        # 向量维度（需与 embedding 模型一致）
+
+# 予念业务配置
+lianyu:
+  api-docs:
+    enabled: ${LIANYU_API_DOCS_ENABLED:true}
+  admin:
+    bootstrap:
+      username: ${LIANYU_ADMIN_BOOTSTRAP_USERNAME:}
+      password: ${LIANYU_ADMIN_BOOTSTRAP_PASSWORD:}
+  security:
+    # 经 api-gateway/nginx 反代时保持 true；直连后端且无可信代理时设为 false 防 X-Forwarded-For 伪造
+    trust-forwarded-for: ${LIANYU_TRUST_FORWARDED_FOR:true}
+  auth:
+    rate-limit:
+      per-ip-per-minute: 30
+      per-username-per-minute: 10
+  character:
+    max-per-user: 80
+  memory:
+    # Agentic：结构化 profile 仍预注入；语义回忆由 memory_search Tool 按需调用
+    agentic:
+      enabled: true
+    extraction:
+      enabled: true
+      importance-threshold: 0.5
+      max-memories-per-turn: 3
+      max-context-messages: 12
+    milvus:
+      collection: memory_vectors_v2
+    consolidate:
+      # 周记：每周一把上周 episode 收成一条 reflection。默认开——它只在有 >=3 条
+      # 原创 episode 的（角色, 用户）上写一条，空库时等于空转，不会产生噪音。
+      enabled: true
+      cron: "0 10 4 * * MON"
+    retrieval:
+      importance-threshold: 0.5
+    cache:
+      # 长期记忆读路径：先 Redis，未命中再查 MySQL / Milvus；写入后 invalidate
+      enabled: true
+      profile-ttl-hours: 24
+      recent-ttl-minutes: 60
+      semantic-ttl-minutes: 15
+  ai:
+    # 是否开放 /api/ai/chat 直连（默认关闭，走会话接口）
+    direct-chat-enabled: ${LIANYU_AI_DIRECT_CHAT:false}
+    direct-chat-daily-limit: 50
+    # 用户可见聊天与内置逻辑（记忆/摘要/@裁决）均须用户自有文本模型
+    # 拼进 Prompt 的最近历史消息条数
+    context-window: 32
+    # 记忆向量维度（与 Milvus collection、embedding 一致）
+    embedding-dim: 1024
+    embedding:
+      model: text-embedding-v3
+      api-key: ${EMBEDDING_API_KEY:}
+      base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+    # 多模态模型：图片消息(识图+角色回复一次完成) 与 桌宠屏幕观察 共用
+    multimodal:
+      enabled: ${LIANYU_MULTIMODAL_ENABLED:true}
+      base-url: ${MULTIMODAL_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+      api-key: ${MULTIMODAL_API_KEY:${DASHSCOPE_API_KEY:}}
+      model: ${MULTIMODAL_MODEL:qwen3.7-flash}
+      max-tokens: 800
+      describe-max-tokens: 420
+    # 前台 SSE/语音 AI I/O 线程池（与后台隔离，防朋友圈风暴饿死聊天）
+    # 与 resilience4j bulkhead.ai-chat 对齐：bulkhead 卡「同时占槽」，本池卡「真正在跑」
+    executor:
+      core-pool-size: 12
+      max-pool-size: 48
+      queue-capacity: 150
+    # 后台 AI（朋友圈评论/日记/记忆摘要）专用池；对齐 ai-background bulkhead≈6
+    background-executor:
+      core-pool-size: 4
+      max-pool-size: 8
+      queue-capacity: 32
+    tts:
+      enabled: ${LIANYU_PET_TTS_ENABLED:true}
+      api-key: ${DASHSCOPE_API_KEY:}
+      language-type: Chinese
+      connect-timeout-ms: 8000
+      socket-timeout-ms: 30000
+      # Realtime 握手快失败→HTTP 回退，避免网络抖动拖慢整轮。
+      realtime-connect-timeout-ms: ${LIANYU_TTS_REALTIME_CONNECT_TIMEOUT_MS:2500}
+      realtime-ws-url: ${LIANYU_TTS_REALTIME_WS:wss://dashscope.aliyuncs.com/api-ws/v1/realtime}
+      realtime-model: ${LIANYU_TTS_REALTIME_MODEL:}
+    reranker:
+      model: gte-rerank-v2
+      # 未单独配置时与 embedding 共用同一 DashScope Key
+      api-key: ${RERANKER_API_KEY:${EMBEDDING_API_KEY:}}
+      url: https://dashscope.aliyuncs.com/api/v1/services/rerank/text-rerank/text-rerank
+  asr:
+    enabled: ${LIANYU_ASR_ENABLED:true}
+    # 与 docker-compose 服务名一致（容器内 asr:8080）；本地裸跑后端时用 LIANYU_ASR_BASE_URL 覆盖
+    base-url: ${LIANYU_ASR_BASE_URL:http://asr:8080}
+    max-bytes: 8388608
+  agent:
+    # OFF 已退役：所有 AI 调用都在 backend-agent（Python）。
+    base-url: ${LIANYU_AGENT_BASE_URL:http://agent:8001}
+  voice:
+    duplex:
+      enabled: ${LIANYU_VOICE_DUPLEX_ENABLED:true}
+  voice-call:
+    max-reply-chars: 48
+    history-limit: 8
+    max-tokens: 512
+    # P1 自动能力：代码默认关，部署 .env 按验收结果逐项打开（AGENTS §3.4）
+    opening:
+      enabled: ${LIANYU_VOICE_CALL_OPENING_ENABLED:false}
+    clip:
+      enabled: ${LIANYU_VOICE_CALL_CLIP_ENABLED:false}
+    binary-audio:
+      enabled: ${LIANYU_VOICE_CALL_BINARY_AUDIO_ENABLED:false}
+    # P2 主动/关系/韵律，同样代码默认关
+    idle-nudge:
+      enabled: ${LIANYU_VOICE_CALL_IDLE_NUDGE_ENABLED:false}
+      idle-ms: ${LIANYU_VOICE_CALL_IDLE_NUDGE_IDLE_MS:12000}
+      min-gap-ms: ${LIANYU_VOICE_CALL_IDLE_NUDGE_MIN_GAP_MS:45000}
+    emotion-prosody:
+      enabled: ${LIANYU_VOICE_CALL_EMOTION_PROSODY_ENABLED:false}
+    relationship-context:
+      enabled: ${LIANYU_VOICE_CALL_RELATIONSHIP_CONTEXT_ENABLED:false}
+    # P3 记忆：只写 episode（带原话），不写长期事实
+    memory-moment:
+      enabled: ${LIANYU_VOICE_CALL_MEMORY_MOMENT_ENABLED:false}
+    # P3 语速镜像：用户说得多快，角色跟到多快（±5%）
+    rate-mirror:
+      enabled: ${LIANYU_VOICE_CALL_RATE_MIRROR_ENABLED:false}
+    # P3 主动来电邀请：只发卡片，点开才进通话
+    call-invite:
+      enabled: ${LIANYU_VOICE_CALL_CALL_INVITE_ENABLED:false}
+      min-gap-hours: ${LIANYU_VOICE_CALL_CALL_INVITE_MIN_GAP_HOURS:72}
+    # P3 挂断语音留言：挂断后补一句可播放的话（异步生成/合成/上传）
+    voicemail:
+      enabled: ${LIANYU_VOICE_CALL_VOICEMAIL_ENABLED:false}
+    # P3 多语言 TTS：按用户输出语言传 language_type（缺省仍 Chinese）
+    multilingual-tts:
+      enabled: ${LIANYU_VOICE_CALL_MULTILINGUAL_TTS_ENABLED:false}
+  session:
+    summary:
+      enabled: true
+      raw-window: 32
+      slide-batch-min: 6
+      redis-ttl-hours: 72
+      target-chars: 600
+      soft-max-chars: 900
+      hard-max-chars: 1200
+      structured: true
+      stale-minutes: 30
+      pending-load-limit: 500
+
+  mq:
+    memory:
+      # memory.summary 消费者并发（容器）
+      concurrent-consumers: 2
+      max-concurrent-consumers: 8
+      # 每个消费者一次预取条数
+      prefetch: 20
+      # @RabbitListener 的并发表达式（min-max）
+      listener-concurrency: 2-8
+    ai-background:
+      # 后台 AI（朋友圈/日记/主动跟进等）队列背压；消费并发即主限流
+      concurrent-consumers: 2
+      max-concurrent-consumers: 4
+      prefetch: 4
+      listener-concurrency: 2-4
+    push:
+      # push 消费并发（用于 event.broadcast.queue）
+      listener-concurrency: 1-4
+
+  push:
+    # 是否开启 Web Push（需要配置 VAPID 密钥）
+    enabled: ${LIANYU_PUSH_ENABLED:false}
+    # 连接推送网关超时（毫秒）；国内网络访问 WNS/FCM 可能超时
+    connect-timeout-ms: 5000
+    socket-timeout-ms: 10000
+    # 浏览器通知点击跳转前缀（前端 hash 路由）
+    click-url-prefix: "#/app/chat/"
+    vapid:
+      # 由你提供 VAPID 公钥/私钥后可开启离线推送
+      public-key: ${LIANYU_PUSH_VAPID_PUBLIC_KEY:}
+      private-key: ${LIANYU_PUSH_VAPID_PRIVATE_KEY:}
+      subject: ${LIANYU_PUSH_VAPID_SUBJECT:mailto:admin@lianyu.local}
+
+  tools:
+    chat:
+      # 角色对话是否启用 Spring AI Tool（时间/天气/记忆/近况等，由 ToolManager 统一注册）
+      enabled: true
+    # ToolManager 默认城市（角色 settings 无 city/location 时使用）
+    default-city: 上海
+    time:
+      # 时间工具时区
+      zone-id: Asia/Shanghai
+    weather:
+      # 是否开启天气工具
+      enabled: true
+      # 天气服务基础地址（无需额外 key）
+      base-url: https://wttr.in
+      # 天气缓存时长（分钟）
+      cache-minutes: 15
+    recent-activity:
+      # 角色近况（日记/动态）按需 Tool；关闭后模型无法主动查询近况
+      enabled: true
+    write-diary:
+      # 角色即兴写日记 Tool（聊天中觉得今天交流有趣时自行调用，异步后台生成）
+      enabled: true
+
+  group:
+    # 单个群聊最多角色数（不含用户本人）
+    max-members: 4
+    # 群聊：用户发一条消息后，自动追加的角色回复轮数（每轮内多角色可并行）
+    auto-rounds: 2
+    # 同一角色连发多条气泡时，WebSocket 推送间隔（毫秒），模拟真人连发
+    bubble-gap-ms: 500
+    executor:
+      # 群聊并行调用 AI 的线程池（每轮 N 个角色可同时 generate，非 3）
+      core-pool-size: 8
+      max-pool-size: 20
+      queue-capacity: 300
+    mention-judge:
+      # 低置信度情况下，是否启用小模型裁决是否需要补 @
+      enabled: true
+      # 高于此阈值直接采用（Java规则或小模型输出）
+      threshold: 0.8
+      # 送给裁决模型的最近上下文条数
+      max-context-messages: 6
+
+  chat:
+    # 全局兜底：单聊最多连发几条（各角色会按 speakingStyle / 人设再覆盖，见 CharacterChatBehaviorResolver）
+    max-replies-per-turn: 3
+    humanize:
+      # 单聊 Prompt：减少一味情绪价值；允许情绪起伏、适度反驳、偶发极短回复（嗯/行）
+      enabled: true
+
+    proactive:
+      # 是否开启「角色主动发消息」定时任务（总开关）
+      enabled: true
+      # 定时扫描间隔（毫秒），默认 30 秒；按活跃度评分后优先最近聊得多的角色
+      scan-interval-ms: 30000
+      # 统计「最近聊得多」的窗口（天），用于加权主动概率
+      activity-window-days: 7
+      # 每轮扫描最多检查的会话数量（按最近创建排序）
+      scan-limit: 40
+      # 全局兜底：双方多久无消息后角色可主动开口（分钟）
+      min-idle-minutes: 60
+      # 每轮扫描最多实际发送几条主动消息（避免瞬时打爆 AI）
+      max-conversations-per-run: 5
+      # 每轮群聊主动冒泡上限（与单聊独立计数）
+      max-group-proactive-per-run: 1
+      group-scan-limit: 30
+      # 全局兜底：性格基础触发概率（0~1）；达到 min-idle 后还会被抬升到接近必发
+      trigger-probability: 0.95
+      # 全局兜底：主动消息冷却下限（分钟），与 1 小时节奏对齐
+      cooldown-min-minutes: 55
+      # 全局兜底：主动消息冷却上限（分钟）
+      cooldown-max-minutes: 65
+      # 主动开口前强制预取真实时间 + 天气（写入 Prompt，非 Tool 调用）
+      prefetch-realworld-context: true
+      # 单角色可在 settings.chatBehavior 中覆盖，例如：
+      # {"chatBehavior":{"maxRepliesPerTurn":3,"proactiveEnabled":true,"minIdleMinutes":6,"triggerProbability":0.4}}
+
+    # 新建「单聊会话」时：角色先发一条破冰；若用户在这段时间内仍未回复，系统再让角色发一条简短关心，之后不再自动发（与普通 proactive 独立）
+    opening:
+      enabled: true
+      # 首条破冰发出后，再等多久检查是否发第二条（毫秒），默认 5 分钟
+      followup-delay-ms: 300000
+
+  emotion:
+    # 情绪衰减开关
+    decay:
+      enabled: true
+      interval-ms: 900000   # 15 min
+    decay-interval-minutes: 60
+
+  relationship:
+    # 关系时间衰减：不见面累积想念、安心向基线回归、三天后亲密缓慢回落。
+    # 每天按 last_decay_at 结算一次，本调度只是触发器。
+    decay:
+      enabled: true
+      interval-ms: 1800000   # 30 min
+
+  diary:
+    # 角色日记触发算法：
+    #   候选 = 当天有过用户消息的 SINGLE 会话（按当天用户消息数降序）；
+    #   距该角色最后一篇日记（任何来源，含即兴）>= min-days-between-diaries 天且当天聊过 -> 保底必写；
+    #   2 天内写过则按当天聊天量分档概率（light = 1~2 条用户消息 / moderate = >=3 条）；
+    #   每天 22:00 主扫 + 23:30 补扫，幂等；上限 = 全局 max-per-run + 单用户 max-per-user-per-run。
+    #   即兴日记（角色聊天中调 write_diary 工具，source=IMPROMPTU）与定时互斥各自独立，
+    #   受 impromptu-max-per-day 配额约束。
+    enabled: true
+    scan-limit: 30              # 每轮扫描当天最活跃的 N 个会话
+    min-days-between-diaries: 2 # 距最后一篇日记(任何来源)>=此天数且当天聊过 -> 保底必写
+    probability-light: 0.3      # 未达保底：当天 1~2 条用户消息
+    probability-moderate: 0.5   # 未达保底：当天 >=3 条用户消息
+    max-per-run: 20             # 每轮全局上限（费用走用户各自 vault）
+    max-per-user-per-run: 2     # 每轮单用户上限
+    impromptu-max-per-day: 1    # 角色即兴(write_diary 工具)每角色每天最多篇数
+    content-max-chars: 900
+
+  moments:
+    # 角色朋友圈（非联网 MVP：心情 / 聊天感想 / 系统事件）
+    enabled: true
+    # 扫描间隔（毫秒），默认 5 分钟；发帖更稀疏
+    scan-interval-ms: 300000
+    # 统计近期聊天活跃度窗口（天），冷会话几乎不发动态
+    activity-window-days: 14
+    scan-limit: 40
+    max-posts-per-run: 1
+    max-posts-per-character-per-day: 1
+    min-interval-hours: 10
+    trigger-probability: 0.12
+    content-max-chars: 180
+    # 用户手动发动态最少字数；角色 AI 自动生成仍用 character-post-min-chars
+    user-post-min-chars: 1
+    character-post-min-chars: 8
+    comments:
+      peer-pick-count: 3
+      peer-guaranteed-min: 1
+      content-max-chars: 120
+      # 单条动态下自动评论总上限，避免无限自嗨
+      max-auto-comments-per-post: 8
+      # 首位路人评论之外，额外路人跟评概率
+      followup-peer-probability: 0.65
+      # 动态发出后，首位路人评论随机延迟 1~3 分钟
+      peer-first-delay-min-seconds: 60
+      peer-first-delay-max-seconds: 180
+      # 多位路人评论之间的间隔 1~3 分钟，避免扎堆
+      peer-stagger-min-seconds: 60
+      peer-stagger-max-seconds: 180
+      # 挑选后续评论人时，尽量避开最近已发言的角色窗口
+      recent-participants-window: 4
+      # 发帖人回复某条评论前的等待 1~3 分钟，模拟不是秒回
+      author-reply-min-seconds: 60
+      author-reply-max-seconds: 180
+      # 路人评论全部失败后的重试间隔（秒）
+      peer-retry-delay-seconds: 300
+      # 路人评论整轮失败最大重试次数；超限标记放弃，不再入 MQ / 不再被 reconcile 捞起
+      peer-max-retries: 3
+      # 补偿扫描：修复「已标记完成但无路人评论」的动态
+      reconcile-enabled: true
+      reconcile-interval-ms: 300000
+      reconcile-min-age-minutes: 4
+      reconcile-batch-size: 20
+      # 超过此天数的旧帖不再补偿（防止历史死帖永动机）
+      reconcile-max-age-days: 14
+
+  community:
+    post-rate-per-minute: 6
+    reconcile-enabled: true
+    reconcile-min-age-minutes: 1
+    reconcile-batch-size: 50
+    reconcile-interval-ms: 120000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,agentshadow
+  endpoint:
+    health:
+      show-details: when_authorized
+
+springdoc:
+  api-docs:
+    enabled: ${lianyu.api-docs.enabled:true}
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: ${lianyu.api-docs.enabled:true}
+    path: /swagger-ui.html
+
+knife4j:
+  enable: ${lianyu.api-docs.enabled:true}
+  setting:
+    language: zh_cn
+
+# AI 调用限流 / 熔断
+# 聊天已走用户自有 key，bulkhead 只护本机线程/出站连接，不再为「平台内置额度」设紧上限。
+# ai-chat：交互前台（SSE/语音/破冰等）。
+# 后台 AI 主限流靠 ai.background.queue 背压；ai-background bulkhead 仅作消费线程内兜底。
+resilience4j:
+  bulkhead:
+    instances:
+      ai-chat:
+        max-concurrent-calls: 80   # 前台同时占槽（对齐 executor max=48 + 队列缓冲）
+        max-wait-duration: 5s
+      ai-background:
+        max-concurrent-calls: 6    # 略高于 mq.ai-background max consumers，兜底用
+        max-wait-duration: 2s
+  time-limiter:
+    instances:
+      ai-chat:
+        timeout-duration: 30s      # 单次阻塞调用总超时
+  circuit-breaker:
+    instances:
+      # 模板实例：实际熔断按上游（provider + baseUrl）隔离，由
+      # UpstreamCircuitBreakerFactory 用此参数模板动态创建 ai-upstream|provider|baseUrl 实例，
+      # 单个上游故障只熔断自己，不再一锅端拖垮全局 AI 调用。此实例兼作 vault 未解析前的兜底。
+      ai-chat:
+        sliding-window-size: 20                              # 滑动窗口样本数
+        minimum-number-of-calls: 5                           # 至少调用次数才统计失败率
+        failure-rate-threshold: 50                           # 失败率超此值则熔断（%）
+        wait-duration-in-open-state: 30s                     # 熔断打开后等待多久半开
+        permitted-number-of-calls-in-half-open-state: 3      # 半开状态试探调用次数
+        # 业务可预期失败（DNS/审核/参数等）不计入熔断；否则容器 DNS 抖动会把全局 AI 一锅端
+        ignoreExceptions:
+          - com.lianyu.common.exception.BusinessException
+
+logging:
+  level:
+    com.lianyu: DEBUG
+  pattern:
+    console: "%clr(%d{HH:mm:ss.SSS}){faint} %clr(%-5level){highlight} %clr([%X{traceId:-}]){cyan} %clr(%logger{24}){blue} %clr(:){faint} %m%n%wEx"

@@ -1,0 +1,29 @@
+# Java 裸 prompt 长文案 —— 允许清单（棘轮：只许变短）
+#
+# 谁在用：backend/lianyu-web/src/test/java/com/lianyu/web/agent/JavaAiLogicRatchetTest.java
+#         规则 5「裸 prompt 长文案」。命中判定看结构特征，不看具体标题：
+#           ① 含 `=== 标题 ===` 段头；② 三语 prompt 特征词 >=2；③ 非 SQL 文本块 >=60 字。
+#
+# 条目格式：<相对仓库根的路径>::<正文头 48 字（空白折叠）>
+#   · 命中却没登记 -> 测试红（新长出来的文案必须立刻搬走或登记）
+#   · 登记了却没命中 -> 测试红（已迁走的删掉，文案改过的更新指纹）
+# 所以本文件只会越用越短：迁走一段就删一行，目标态是空文件。
+#
+# 登记含义：「已确认是 prompt 文案，但还没搬去 Python」。带 TODO 的就是待办。
+# 未登记就落地的后果（历史教训）：A 批次 6 段 + B/C 18 段在 Java 里活了很久，
+# 老规则却一直报 0/0/0 —— 那是假阴性，不是通过。
+#
+# ── 已知盲区（本规则扫不到，靠人）────────────────────────────────────────
+# · 单行英文 prompt 片段（如 `[Moment scene] ...` `You are ...` `Do not ...`）：
+#   英文特征词只取「写成句子才会出现」的几个，因为 `role` / `character` 这类词
+#   在 SQL 里满地都是，收进来全是噪音。代价是行内英文片段可能漏。
+#   C5 那批护栏曾是这个盲区的实例，2026-10-31 已人工迁到
+#   backend-agent/app/prompts/moments_scene_guard_*.md。
+
+# ── 已清零（2026-10-31）────────────────────────────────────────────────
+# A1–A6 / B1–B3 / C1–C5 / D1–D3 全部落地：
+#   · 生活动态块段头与收尾 → recent_life_title_{zh,zh_tw,ja,en}.md + recent_life_closing.md
+#   · 会话摘要块 → session_summary_block.md
+#   · Spring AI @Tool/@ToolParam 描述 → 整段删除（WeatherTool / RecentActivityTool 已无调用方，
+#     直接删类；TimeTool 只保留取事实的方法，schema 归 Python app/tool_registry.py）
+# 目标态已达成：本文件不再有 backend/ 条目；新长出来的裸文案会立刻红。

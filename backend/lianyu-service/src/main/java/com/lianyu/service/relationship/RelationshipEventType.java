@@ -1,0 +1,16 @@
+package com.lianyu.service.relationship;
+
+public enum RelationshipEventType {
+    /** 当天第一次出现：陪伴的基本盘，不靠用户说出某句特定台词才成长。 */
+    DAILY_PRESENCE,
+    USER_VULNERABLE_SHARE,
+    USER_WARM_RESPONSE,
+    USER_DISMISSIVE_RESPONSE,
+    USER_BROKE_PROMISE,
+    ASSISTANT_VULNERABLE_REPLY,
+    MISUNDERSTANDING_TRIGGERED,
+    REPAIR_ATTEMPT,
+    REPAIR_SUCCESS,
+    SPECIAL_NICKNAME_CREATED,
+    RITUAL_ESTABLISHED
+}
